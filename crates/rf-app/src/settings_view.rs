@@ -1282,6 +1282,31 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
 
     v.push(section(p, t!("Çift bölme")));
     v.push(card(p, L::Columns2, t!("Yeni sekmeleri çift bölmeyle aç"), None, sw("dual-new", p, s.dual_pane_new_tabs, |s, v| s.dual_pane_new_tabs = v)));
+    {
+        use crate::settings::DualPaneClose as C;
+        v.push(card(
+            p,
+            L::PanelRightClose,
+            t!("Çift bölme kapanınca kapanan bölme"),
+            None,
+            dropdown(
+                "dual-close",
+                p,
+                s.dual_pane_close,
+                vec![(C::Right, t!("Sağdaki").to_string()), (C::Left, t!("Soldaki").to_string()), (C::Inactive, t!("Kullanılmayan").to_string())],
+                |s, v| s.dual_pane_close = v,
+            ),
+        ));
+    }
+    if s.dual_pane_new_tabs {
+        v.push(card(
+            p,
+            L::Square,
+            t!("\"Klasörde göster\" istekleri tek bölmede açılsın"),
+            Some(t!("Başka bir program (örneğin tarayıcının indirilenleri) bir dosyayı klasöründe göstermek istediğinde sekme tek bölmeyle açılır, seçili dosya kolayca görünür")),
+            sw("reveal-single", p, s.reveal_single_pane, |s, v| s.reveal_single_pane = v),
+        ));
+    }
     v.push(card(
         p,
         L::FolderOpen,
@@ -2187,9 +2212,19 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         (AppearanceGroup::Sidebar, card(
             p,
             L::Rows3,
-            t!("Sıkışık kenar çubuğu"),
-            Some(t!("Kenar çubuğunun satırları incelir, kaydırmadan daha çok yer görünür")),
-            sw("sidebar-compact", p, s.sidebar_compact, |s, v| s.sidebar_compact = v),
+            t!("Kenar çubuğu satırları"),
+            Some(t!("Satırlar inceldikçe kaydırmadan daha çok yer görünür")),
+            // (two switches as one choice: normal, medium, compact; discussion 879)
+            dropdown(
+                "sidebar-compact",
+                p,
+                if s.sidebar_compact { 2u8 } else if s.sidebar_medium { 1 } else { 0 },
+                vec![(0u8, t!("Normal").to_string()), (1, t!("Orta yoğunlukta").to_string()), (2, t!("Sıkışık").to_string())],
+                |s, v| {
+                    s.sidebar_compact = v == 2;
+                    s.sidebar_medium = v == 1;
+                },
+            ),
         )),
         (AppearanceGroup::Sidebar, card(
             p,
@@ -2214,10 +2249,27 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (AppearanceGroup::Files, card(
             p,
+            L::HardDrive,
+            t!("Izgarada adın altında boyut"),
+            Some(t!("Her öğenin altında boyutu yazar; klasörlerinki, boyutu biliniyorsa")),
+            sw("tile-size-line", p, s.tile_size_line, |s, v| s.tile_size_line = v),
+        )),
+        (AppearanceGroup::Files, card(
+            p,
             L::Play,
             t!("Videolarda oynat işareti"),
-            Some(t!("Izgarada videoların küçük resminin köşesinde, resimlerden ayırt edilsin diye")),
-            sw("video-badge", p, s.video_badge, |s, v| s.video_badge = v),
+            Some(t!("Izgarada videoların küçük resminin üstünde, resimlerden ayırt edilsin diye")),
+            // (two switches as one choice: none, in the middle, small in a corner; discussion 928)
+            dropdown(
+                "video-badge",
+                p,
+                if !s.video_badge { 0u8 } else if s.video_badge_corner { 2 } else { 1 },
+                vec![(1u8, t!("Ortada").to_string()), (2, t!("Köşede, küçük").to_string()), (0, t!("Yok").to_string())],
+                |s, v| {
+                    s.video_badge = v != 0;
+                    s.video_badge_corner = v == 2;
+                },
+            ),
         )),
         (AppearanceGroup::Window, card(
             p,
@@ -2423,9 +2475,17 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(t!("Önizlemenin altında türü, boyutu, tarihleri ve konumu gösterir")),
         sw("preview-details", p, s.preview_details, |s, v| s.preview_details = v),
     )));
+    v.push((AppearanceGroup::Preview, card(
+        p,
+        L::FolderSearch,
+        t!("Klasör boyutu yalnızca istenince"),
+        Some(t!("Önizleme seçilen klasörün boyutunu kendiliğinden hesaplamaz; altındaki Boyutu hesapla düğmesine basılınca hesaplar")),
+        sw("preview-folder-size", p, s.preview_folder_size_on_request, |s, v| s.preview_folder_size_on_request = v),
+    )));
     let hidden = s.sidebar_hidden.clone();
     let libs = s.show_libraries;
     let space = s.sidebar_drive_space;
+    let bars = s.sidebar_drive_bars;
     let free = s.sidebar_drive_free;
     let net_apart = s.sidebar_network_drives_apart;
     let (tree_on, tree_follow) = (s.sidebar_tree, s.sidebar_tree_follow);
@@ -2443,6 +2503,9 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 sub(&pp, t!("Sürücüler"), None, switch("sb-drives", &pp, shown("drives"), {
                     let on = shown("drives");
                     move |_, cx| settings::update(cx, |s| show_section(s, "drives", !on))
+                })),
+                sub(&pp, t!("Sürücülerin doluluk çubuğu"), Some(t!("Her sürücünün adının altında ne kadarının dolu olduğunu gösteren ince çubuk")), switch("sb-drive-bars", &pp, bars, move |_, cx| {
+                    settings::update(cx, |s| s.sidebar_drive_bars = !bars)
                 })),
                 sub(&pp, t!("Sürücülerin doluluğunu sayıyla göster"), Some(t!("Her sürücünün çubuğunun altında kullanılan ve toplam alan")), switch("sb-drive-space", &pp, space, move |_, cx| {
                     settings::update(cx, |s| s.sidebar_drive_space = !space)
@@ -4126,6 +4189,13 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             t!("Uzun işlemler bitince bildirim göster"),
             Some(t!("Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve rustyfiles önde değilse")),
             sw("notify-ops", p, s.notify_long_ops, |s, v| s.notify_long_ops = v),
+        ),
+        card(
+            p,
+            L::Volume2,
+            t!("Uzun işlemler bitince ses çal"),
+            Some(t!("10 saniyeden uzun süren bir kopyalama, taşıma ya da sıkıştırma bitince Windows'un sesi çalar; başarısız olduysa hata sesi")),
+            sw("sound-ops", p, s.sound_long_ops, |s, v| s.sound_long_ops = v),
         ),
         card(
             p,

@@ -247,6 +247,8 @@ pub struct Workspace {
     crumb_room: std::rc::Rc<std::cell::Cell<f32>>,
     /// HyperDownload is installed: the sidebar has its row (looked at on start and when the Add-ons page changes something).
     hd_installed: bool,
+    /// The tab being opened now stays a single pane whatever "Open new tabs in dual pane" says (`open_tab_selecting`).
+    single_pane_once: bool,
     /// `addons::CHANGES` when `hd_installed` was looked at.
     hd_seen: u64,
     last_session: Vec<String>,
@@ -894,6 +896,33 @@ fn new_tab_start(current_folder: bool, front: Option<Location>) -> Location {
     front.filter(|loc| current_folder && !matches!(loc, Location::Settings | Location::RecycleBin)).unwrap_or(Location::Home)
 }
 
+/// The tabs (their places in `keys`, ascending) that show what an earlier one shows: the same place in each pane. Of each such group
+/// the tab in front (`active`) stays, else the first.
+fn duplicate_tabs<K: PartialEq>(keys: &[K], active: usize) -> Vec<usize> {
+    let mut gone = Vec::new();
+    for (i, k) in keys.iter().enumerate() {
+        // the tab that stays for this group: the active one when it is in the group, else the first of it
+        let keeper = if keys.get(active) == Some(k) { active } else { keys.iter().position(|o| o == k).unwrap_or(i) };
+        if i != keeper {
+            gone.push(i);
+        }
+    }
+    gone
+}
+
+#[cfg(test)]
+mod duplicate_tab_tests {
+    use super::duplicate_tabs;
+
+    #[test]
+    fn of_tabs_that_show_the_same_the_one_in_front_or_the_first_stays() {
+        assert_eq!(duplicate_tabs(&["a", "b", "a", "c", "a"], 3), vec![2, 4]);
+        assert_eq!(duplicate_tabs(&["a", "b", "a", "c", "a"], 2), vec![0, 4], "the tab in front stays");
+        assert!(duplicate_tabs(&["a", "b", "c"], 0).is_empty());
+        assert_eq!(duplicate_tabs(&[("a", None), ("a", Some("b")), ("a", None)], 1), vec![2], "a dual tab differs from a single one");
+    }
+}
+
 #[cfg(test)]
 mod new_tab_tests {
     use super::new_tab_start;
@@ -936,7 +965,7 @@ impl Workspace {
         // a press on a file leaves the window behind until it is not a drag, as in Explorer (issue 169)
         rf_win::press_activate::install(crate::look::window::hwnd_of(window));
         // the portable copy: a taskbar pin of this window starts its launcher, which updates keep (issue 184)
-        rf_win::portable::mark_window(crate::look::window::hwnd_of(window), crate::installer::APP_ID);
+        rf_win::portable::mark_window(crate::look::window::hwnd_of(window), crate::installer::window_app_id());
         if let Some(mut rx) = ipc {
             cx.spawn_in(window, async move |this, cx| {
                 use futures::StreamExt;
@@ -1216,6 +1245,7 @@ impl Workspace {
             viewport_w: 1300.,
             crumb_room: Default::default(),
             hd_installed: crate::addons::installed(crate::hyperdownload::ID).is_some(),
+            single_pane_once: false,
             hd_seen: crate::addons::CHANGES.load(std::sync::atomic::Ordering::Relaxed),
             last_session: Vec::new(),
             _bulk_sub: None,
@@ -1590,7 +1620,11 @@ impl Workspace {
 
     /// `open_tab`, then selects `select` (a name in that folder) once it is listed.
     pub fn open_tab_selecting(&mut self, loc: Location, select: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        // a file to be shown selected, asked for by another program: one pane, if so set (discussion 1244: "the same folder open on
+        // both sides makes it harder to spot the selection")
+        self.single_pane_once = select.is_some() && cx.global::<crate::settings::Settings>().reveal_single_pane;
         self.open_tab(loc, window, cx);
+        self.single_pane_once = false;
         if let Some(name) = select {
             self.active_tab().update(cx, |v, _| v.set_reselect(name));
         }
@@ -1665,7 +1699,7 @@ impl Workspace {
             let loc = self.tabs[ix].left.read(cx).location();
             loc.path().is_some() || matches!(loc, Location::Home)
         };
-        if cx.global::<crate::settings::Settings>().dual_pane_new_tabs && dual_kind {
+        if cx.global::<crate::settings::Settings>().dual_pane_new_tabs && dual_kind && !self.single_pane_once {
             self.toggle_dual_pane(window, cx);
         }
     }
@@ -1703,6 +1737,15 @@ impl Workspace {
     fn toggle_dual_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ix = self.active;
         if self.tabs[ix].right.is_some() {
+            // the pane that stays: the left one, unless Settings says the left one goes, or the one not in use (discussion 970)
+            let close_left = match cx.global::<crate::settings::Settings>().dual_pane_close {
+                crate::settings::DualPaneClose::Right => false,
+                crate::settings::DualPaneClose::Left => true,
+                crate::settings::DualPaneClose::Inactive => self.tabs[ix].right_active,
+            };
+            if close_left && let Some(right) = self.tabs[ix].right.take() {
+                self.tabs[ix].left = right;
+            }
             self.tabs[ix].right = None;
             self.tabs[ix].right_active = false;
             self.tabs[ix].left.update(cx, |v, _| v.dual = false);
@@ -1876,6 +1919,29 @@ impl Workspace {
         self.activate(0, window, cx);
     }
 
+    /// Closes the tabs that show what another tab shows (discussion 853, "Close duplicated tabs"): see [`duplicate_tabs`]. They can be
+    /// reopened as any closed tab.
+    fn close_duplicate_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let keys = self.tab_keys(cx);
+        let gone = duplicate_tabs(&keys, self.active);
+        if gone.is_empty() {
+            return;
+        }
+        let active_left = self.tabs[self.active].left.clone();
+        for i in gone.into_iter().rev() {
+            let tab = self.tabs.remove(i);
+            self.closed.push(tab.view().read(cx).location().clone());
+        }
+        self.tab_scrolled_to = None;
+        let ix = self.tabs.iter().position(|t| t.left == active_left).unwrap_or(0);
+        self.activate(ix, window, cx);
+    }
+
+    /// What each tab shows: its left pane's place and its right pane's, if it has one.
+    fn tab_keys(&self, cx: &App) -> Vec<(Location, Option<Location>)> {
+        self.tabs.iter().map(|t| (t.left.read(cx).location().clone(), t.right.as_ref().map(|r| r.read(cx).location().clone()))).collect()
+    }
+
     fn close_tabs_to_side(&mut self, ix: usize, right: bool, window: &mut Window, cx: &mut Context<Self>) {
         let range: Vec<usize> = if right { (ix + 1..self.tabs.len()).collect() } else { (0..ix).collect() };
         for i in range.into_iter().rev() {
@@ -1970,6 +2036,8 @@ impl Workspace {
             .enabled(n > 1),
             Item::action(t!("Soldaki sekmeleri kapat"), MenuIcon::None, act(|ws, ix, w, cx| ws.close_tabs_to_side(ix, false, w, cx))).enabled(ix > 0),
             Item::action(t!("Sağdaki sekmeleri kapat"), MenuIcon::None, act(|ws, ix, w, cx| ws.close_tabs_to_side(ix, true, w, cx))).enabled(ix + 1 < n),
+            Item::action(t!("Yinelenen sekmeleri kapat"), MenuIcon::None, act(|ws, _, w, cx| ws.close_duplicate_tabs(w, cx)))
+                .enabled(!duplicate_tabs(&self.tab_keys(cx), self.active).is_empty()),
             Item::action(t!("Tüm sekmeleri kapat"), MenuIcon::None, act(|ws, _, w, cx| ws.close_all_tabs(w, cx))),
             Item::action(t!("Sekmeyi kapat"), MenuIcon::Lucide(L::X), act(|ws, ix, w, cx| ws.close_tab(ix, w, cx))).hint("Ctrl+W"),
             Item::Separator,
@@ -4820,14 +4888,14 @@ impl Workspace {
             (b.len() <= 3 && b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic()).then(|| (b[0] as char).to_ascii_uppercase())
         });
         let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
-        let (compact, text_percent) = {
+        let (compact, medium, text_percent) = {
             let s = cx.global::<crate::settings::Settings>();
-            (s.sidebar_compact, s.sidebar_text_percent)
+            (s.sidebar_compact, s.sidebar_medium && !s.sidebar_compact, s.sidebar_text_percent)
         };
         // the sidebar's own text size as a scale (1 when it follows the window's), for the text and the pin button beside it
         let text_scale = if text_percent == 0 { 1. } else { f32::from(text_percent.clamp(75, 125)) / 100. };
         // (Explorer's measures: its navigation pane's rows 32 px apart; 8 px less in a compact sidebar)
-        let row_h = sidebar_row_height(if metrics && !rail { 32. } else if windows_theme || rail { 36. } else { 32. }, compact);
+        let row_h = sidebar_row_height(if metrics && !rail { 32. } else if windows_theme || rail { 36. } else { 32. }, compact, medium);
         let pin_target = if pin_indicator && !rail && windows_theme {
             target.path().map(Path::to_path_buf)
         } else {
@@ -4839,7 +4907,7 @@ impl Workspace {
         // stood 8 px in). Even sizes keep the button and its icon on whole pixels when they are centred (odd ones landed on half
         // pixels and looked shifted).
         let even = |v: f32| (v / 2.).round() * 2.;
-        let pin_box = even(if metrics { 24. } else { 28. } * text_scale).min(row_h - if compact { 4. } else { 8. });
+        let pin_box = even(if metrics { 24. } else { 28. } * text_scale).min(row_h - if compact { 4. } else if medium { 6. } else { 8. });
         let pin_gap = (row_h - pin_box) / 2.;
         let pin_icon = even(16. * text_scale);
         let pin_at_edge = pin_target.is_some();
@@ -4898,7 +4966,8 @@ impl Workspace {
             .min_h(px(row_h))
             .when(windows_theme, |d| d.pl(if rail { px(8.) } else { px(24.) }).pr(if pin_at_edge { px(pin_gap) } else { px(8.) }))
             .when(!windows_theme, |d| d.px_2())
-            .when(!compact, |d| d.py_1())
+            .when(!compact && !medium, |d| d.py_1())
+            .when(medium, |d| d.py(px(2.)))
             .gap(if windows_theme { px(4.) } else { px(8.) })
             .items_center()
             .when(rail, |d| d.justify_center())
@@ -5111,8 +5180,11 @@ impl Workspace {
         let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
         // the compact sidebar (Settings > Appearance) also closes up the room under a section's divider and above its heading: the
         // heading's small grey text reads as farther off than it is, so the line keeps no room of its own under it
-        let compact = cx.global::<crate::settings::Settings>().sidebar_compact;
-        let below_divider = if compact { px(0.) } else { px(8.) };
+        let (compact, medium) = {
+            let s = cx.global::<crate::settings::Settings>();
+            (s.sidebar_compact, s.sidebar_medium)
+        };
+        let below_divider = if compact { px(0.) } else if medium { px(4.) } else { px(8.) };
         let section_divider = if p.dark || self.glass_shown || theme::light_explorer_uses_material() {
             p.divider
         } else {
@@ -5351,11 +5423,13 @@ impl Workspace {
         let mut net_drive_rows: Vec<AnyElement> = Vec::new();
         let space_numbers = cx.global::<crate::settings::Settings>().sidebar_drive_space;
         let free_numbers = cx.global::<crate::settings::Settings>().sidebar_drive_free;
+        let bars = cx.global::<crate::settings::Settings>().sidebar_drive_bars;
         for (i, d) in drives.into_iter().enumerate() {
             let loc = Location::Path(d.root.clone());
             let active = cur == loc;
             let frac = d.used_fraction();
-            let bar = (d.total > 0).then(|| {
+            // (the bar can be switched off, discussion 830; the numbers then stand alone under the name)
+            let bar = (d.total > 0 && (bars || space_numbers)).then(|| {
                 let line = div()
                     .mt(px(5.))
                     .h(px(2.))
@@ -5369,7 +5443,7 @@ impl Workspace {
                 // (issue 167: "together with the visual size and usage bars, also numbers (example "238/500 GB")")
                 v_flex()
                     .w_full()
-                    .child(line)
+                    .when(bars, |c| c.child(line))
                     .child(div().mt(px(2.)).text_xs().text_color(p.text_tertiary).whitespace_nowrap().child(drive_space_text(d.total, d.free, free_numbers)))
                     .into_any_element()
             });
@@ -5913,8 +5987,10 @@ mod pin_insert_tests {
 const SIDEBAR_BAR_ROOM: f32 = 20.;
 
 /// The least height of a sidebar row: the look's own (`base`), 8 px less when compact (Settings > Appearance, issue 266).
-fn sidebar_row_height(base: f32, compact: bool) -> f32 {
-    base - if compact { 8. } else { 0. }
+/// A sidebar row's height: `base`, 8 px less in a compact sidebar, 4 px less in a medium one (discussion 879: compact "can feel too
+/// tight", the default uses more room than needed).
+fn sidebar_row_height(base: f32, compact: bool, medium: bool) -> f32 {
+    base - if compact { 8. } else if medium { 4. } else { 0. }
 }
 /// The icons-only sidebar, and the width below which a drag collapses to it.
 const RAIL_W: f32 = 56.;

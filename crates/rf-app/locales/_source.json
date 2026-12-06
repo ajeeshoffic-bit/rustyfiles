@@ -13682,12 +13682,6 @@
   "note": "A setting: a small play symbol drawn on video thumbnails in the grid view."
  },
  {
-  "id": "d84f8454",
-  "key": "Izgarada videoların küçük resminin köşesinde, resimlerden ayırt edilsin diye",
-  "tr": "Izgarada videoların küçük resminin köşesinde, resimlerden ayırt edilsin diye",
-  "en": "In the corner of a video's thumbnail in the grid, to tell it from a picture"
- },
- {
   "id": "7fd2f9c1",
   "key": "Silinenleri Geri Dönüşüm Kutusu'na taşı",
   "tr": "Silinenleri Geri Dönüşüm Kutusu'na taşı",
@@ -16415,5 +16409,167 @@
   "key": "+{n} daha",
   "tr": "+{n} daha",
   "en": "+{n} more"
+ },
+ {
+  "id": "46d3a16d",
+  "key": "Bu RAW dosyasının tam resmi okunamadı: Windows'un \"Ham Görüntü Uzantısı\" gerekli (Microsoft Store)",
+  "tr": "Bu RAW dosyasının tam resmi okunamadı: Windows'un \"Ham Görüntü Uzantısı\" gerekli (Microsoft Store)",
+  "en": "The full picture of this RAW file could not be read: Windows' \"Raw Image Extension\" is needed (Microsoft Store)"
+ },
+ {
+  "id": "56f397c4",
+  "key": "Kayarak gizlen",
+  "tr": "Kayarak gizlen",
+  "en": "Slide away"
+ },
+ {
+  "id": "248a7939",
+  "key": "Otomatik gizleme açıkken Dock bir anda kaybolmak yerine ekranın kenarından aşağı kayar ve yukarı kayarak geri gelir.",
+  "tr": "Otomatik gizleme açıkken Dock bir anda kaybolmak yerine ekranın kenarından aşağı kayar ve yukarı kayarak geri gelir.",
+  "en": "With auto-hide on, the Dock slides down over the edge of the screen and slides back up instead of vanishing at once."
+ },
+ {
+  "id": "0c14b71e",
+  "key": "\"Klasörde göster\" istekleri tek bölmede açılsın",
+  "tr": "\"Klasörde göster\" istekleri tek bölmede açılsın",
+  "en": "Open \"Show in folder\" requests in a single pane"
+ },
+ {
+  "id": "d4f61fbf",
+  "key": "Başka bir program (örneğin tarayıcının indirilenleri) bir dosyayı klasöründe göstermek istediğinde sekme tek bölmeyle açılır, seçili dosya kolayca görünür",
+  "tr": "Başka bir program (örneğin tarayıcının indirilenleri) bir dosyayı klasöründe göstermek istediğinde sekme tek bölmeyle açılır, seçili dosya kolayca görünür",
+  "en": "When another program (a browser's downloads, for example) asks to show a file in its folder, the tab opens with one pane, so the selected file is easy to see"
+ },
+ {
+  "id": "4e52239c",
+  "key": "Izgarada videoların küçük resminin üstünde, resimlerden ayırt edilsin diye",
+  "tr": "Izgarada videoların küçük resminin üstünde, resimlerden ayırt edilsin diye",
+  "en": "On a video's thumbnail in the grid, to tell it from a picture"
+ },
+ {
+  "id": "1b859fcc",
+  "key": "Ortada",
+  "tr": "Ortada",
+  "en": "In the middle"
+ },
+ {
+  "id": "3610bfe5",
+  "key": "Köşede, küçük",
+  "tr": "Köşede, küçük",
+  "en": "Small, in a corner"
+ },
+ {
+  "id": "f6a82729",
+  "key": "Uzun işlemler bitince ses çal",
+  "tr": "Uzun işlemler bitince ses çal",
+  "en": "Play a sound when long operations finish"
+ },
+ {
+  "id": "b2ccb7d9",
+  "key": "10 saniyeden uzun süren bir kopyalama, taşıma ya da sıkıştırma bitince Windows'un sesi çalar; başarısız olduysa hata sesi",
+  "tr": "10 saniyeden uzun süren bir kopyalama, taşıma ya da sıkıştırma bitince Windows'un sesi çalar; başarısız olduysa hata sesi",
+  "en": "When a copy, move or compression that took longer than 10 seconds finishes, Windows' sound plays; the error sound if it failed"
+ },
+ {
+  "id": "83c9fb4a",
+  "key": "Yinelenen sekmeleri kapat",
+  "tr": "Yinelenen sekmeleri kapat",
+  "en": "Close duplicate tabs"
+ },
+ {
+  "id": "9951c9aa",
+  "key": "Sürücülerin doluluk çubuğu",
+  "tr": "Sürücülerin doluluk çubuğu",
+  "en": "Drives' capacity bars"
+ },
+ {
+  "id": "8a2639f6",
+  "key": "Her sürücünün adının altında ne kadarının dolu olduğunu gösteren ince çubuk",
+  "tr": "Her sürücünün adının altında ne kadarının dolu olduğunu gösteren ince çubuk",
+  "en": "The thin bar under each drive's name that shows how full it is"
+ },
+ {
+  "id": "46715048",
+  "key": "Aynı türdekileri seç",
+  "tr": "Aynı türdekileri seç",
+  "en": "Select the same type"
+ },
+ {
+  "id": "9de6b920",
+  "key": "Tüm sütunları sığdır",
+  "tr": "Tüm sütunları sığdır",
+  "en": "Size all columns to fit"
+ },
+ {
+  "id": "b7b50f14",
+  "key": "Klasör boyutu yalnızca istenince",
+  "tr": "Klasör boyutu yalnızca istenince",
+  "en": "Folder size only on request"
+ },
+ {
+  "id": "e71b56f2",
+  "key": "Önizleme seçilen klasörün boyutunu kendiliğinden hesaplamaz; altındaki Boyutu hesapla düğmesine basılınca hesaplar",
+  "tr": "Önizleme seçilen klasörün boyutunu kendiliğinden hesaplamaz; altındaki Boyutu hesapla düğmesine basılınca hesaplar",
+  "en": "The preview does not measure a selected folder by itself; it does when its Calculate size button is pressed"
+ },
+ {
+  "id": "ff479083",
+  "key": "Kenar çubuğu satırları",
+  "tr": "Kenar çubuğu satırları",
+  "en": "Sidebar rows"
+ },
+ {
+  "id": "bae5830e",
+  "key": "Satırlar inceldikçe kaydırmadan daha çok yer görünür",
+  "tr": "Satırlar inceldikçe kaydırmadan daha çok yer görünür",
+  "en": "The thinner the rows, the more places show without scrolling"
+ },
+ {
+  "id": "a870ef3e",
+  "key": "Orta yoğunlukta",
+  "tr": "Orta yoğunlukta",
+  "en": "Medium"
+ },
+ {
+  "id": "fda07c9f",
+  "key": "Sıkışık",
+  "tr": "Sıkışık",
+  "en": "Compact"
+ },
+ {
+  "id": "4bc9017a",
+  "key": "Çift bölme kapanınca kapanan bölme",
+  "tr": "Çift bölme kapanınca kapanan bölme",
+  "en": "Pane that closes when dual pane is switched off"
+ },
+ {
+  "id": "6ebd4d4f",
+  "key": "Sağdaki",
+  "tr": "Sağdaki",
+  "en": "The right one"
+ },
+ {
+  "id": "25899c1e",
+  "key": "Soldaki",
+  "tr": "Soldaki",
+  "en": "The left one"
+ },
+ {
+  "id": "32ac27bf",
+  "key": "Kullanılmayan",
+  "tr": "Kullanılmayan",
+  "en": "The one not in use"
+ },
+ {
+  "id": "bdef47fe",
+  "key": "Izgarada adın altında boyut",
+  "tr": "Izgarada adın altında boyut",
+  "en": "Size under the name in the grid"
+ },
+ {
+  "id": "ccae2600",
+  "key": "Her öğenin altında boyutu yazar; klasörlerinki, boyutu biliniyorsa",
+  "tr": "Her öğenin altında boyutu yazar; klasörlerinki, boyutu biliniyorsa",
+  "en": "Each item's size under it; a folder's when its size is known"
  }
 ]
