@@ -1,4 +1,4 @@
-name: Backspace test build (Windows x64)
+name: Portable test build (Windows x64)
 
 on:
   push:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: f1684779187c5526a7bc97fb99e542aa0422b7cb
+  SOURCE_SHA: 14a5fd58da5bdd262cf09e14c1d879c9177d9515
 
 jobs:
   test:
@@ -57,7 +57,7 @@ jobs:
           Copy-Item -LiteralPath $files -Destination $stage -ErrorAction Stop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rustyfiles-backspace-test-x64
+          name: rustyfiles-recycle-bin-test-x64
           path: test-build/
           if-no-files-found: error
           retention-days: 30
