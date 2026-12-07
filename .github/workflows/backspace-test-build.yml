@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: 14a5fd58da5bdd262cf09e14c1d879c9177d9515
+  SOURCE_SHA: 1912da2f6c06e0c723973e60bc0c626c9d8c5e53
 
 jobs:
   test:
